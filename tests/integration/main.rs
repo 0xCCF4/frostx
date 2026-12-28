@@ -1,6 +1,7 @@
 mod action_tag;
 mod archive;
 mod check;
+mod common;
 mod doctor;
 mod gc;
 mod init;

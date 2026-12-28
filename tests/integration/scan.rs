@@ -1,21 +1,6 @@
+use super::common::run;
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 #[test]
 fn scan_finds_projects() {

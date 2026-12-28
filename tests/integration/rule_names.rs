@@ -1,23 +1,8 @@
 //! Integration tests for optional rule `name` field.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 /// Write a `frostx.toml` with a named rule (not yet triggered - no old files needed).
 fn write_named_rule_config(dir: &std::path::Path) {
@@ -28,7 +13,7 @@ name = "safety checks"
 after = "90d"
 actions = ["git.check_clean"]
 "#;
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 #[test]
@@ -38,7 +23,7 @@ fn check_json_includes_rule_name() {
     write_named_rule_config(tmp.path());
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -69,7 +54,7 @@ fn check_human_output_includes_rule_name() {
     write_named_rule_config(tmp.path());
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),
@@ -100,10 +85,10 @@ fn unnamed_rule_json_omits_name_field() {
 after = "90d"
 actions = ["git.check_clean"]
 "#;
-    fs::write(tmp.path().join("frostx.toml"), config).unwrap();
+    write_frostx_toml(tmp.path(), config);
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",

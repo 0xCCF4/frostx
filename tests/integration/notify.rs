@@ -1,23 +1,8 @@
 //! End-to-end tests for `notify.*` actions.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 /// Write a frostx.toml with a triggered rule containing a notify action.
 fn write_notify_config(dir: &std::path::Path, message: &str) {
@@ -32,7 +17,7 @@ after = "1h"
 actions = ["notify.review"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 fn make_old_file(dir: &std::path::Path) {
@@ -55,7 +40,7 @@ fn notify_dry_run_does_not_prompt() {
     write_notify_config(tmp.path(), "Please review before continuing.");
     make_old_file(tmp.path());
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.to_str().unwrap(),
@@ -86,7 +71,7 @@ fn notify_dry_run_json_shows_dry_run_status() {
     write_notify_config(tmp.path(), "Review checklist.");
     make_old_file(tmp.path());
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.to_str().unwrap(),
@@ -123,10 +108,10 @@ fn notify_undefined_name_exits_with_error() {
 after = "1h"
 actions = ["notify.missing"]
 "#;
-    fs::write(tmp.path().join("frostx.toml"), config).unwrap();
+    write_frostx_toml(tmp.path(), config);
     make_old_file(tmp.path());
 
-    let out = run_cmd(
+    let out = run(
         &["--state-dir", state_dir.to_str().unwrap(), "run"],
         tmp.path(),
     );

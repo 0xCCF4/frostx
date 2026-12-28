@@ -1,23 +1,8 @@
 //! Integration tests for the optional project `description` field.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 fn write_described_project_config(dir: &std::path::Path, description: &str) {
     let config = format!(
@@ -29,7 +14,7 @@ after = "90d"
 actions = ["git.check_clean"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 fn write_undescribed_project_config(dir: &std::path::Path) {
@@ -39,7 +24,7 @@ fn write_undescribed_project_config(dir: &std::path::Path) {
 after = "90d"
 actions = ["git.check_clean"]
 "#;
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 #[test]
@@ -49,7 +34,7 @@ fn check_json_includes_description_when_set() {
     write_described_project_config(tmp.path(), "Billing backend service");
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -80,7 +65,7 @@ fn check_human_output_shows_description_when_set() {
     write_described_project_config(tmp.path(), "Billing backend service");
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),
@@ -108,7 +93,7 @@ fn check_json_omits_description_when_absent() {
     write_undescribed_project_config(tmp.path());
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -136,7 +121,7 @@ fn description_field_not_written_to_toml_when_absent() {
     let tmp = tempdir().unwrap();
     let state_dir = tempdir().unwrap();
 
-    run_cmd(
+    run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),

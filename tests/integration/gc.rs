@@ -1,21 +1,6 @@
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 #[test]
 fn gc_empty_state_dir_exits_0() {
@@ -158,7 +143,7 @@ fn gc_detects_duplicate_path() {
 
     // Update frostx.toml to use UUID B, making state file A a stale duplicate.
     let new_cfg = cfg_content.replace(&uuid_a_str, &uuid_b.to_string());
-    fs::write(proj.join("frostx.toml"), new_cfg).unwrap();
+    write_frostx_toml(&proj, new_cfg);
 
     // Dry-run: A detected as duplicate_path, nothing deleted.
     let out = run(

@@ -1,23 +1,8 @@
 //! End-to-end tests for `frostx projects`.
 
+use super::common::{run, touch_old, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 fn init_project(dir: &std::path::Path, state_dir: &std::path::Path) {
     run(&["init", "."], dir);
@@ -335,15 +320,12 @@ kind = "check"
 after = "1h"
 actions = ["hook.check_ok"]
 "#;
-    std::fs::write(proj.path().join("frostx.toml"), config).unwrap();
+    write_frostx_toml(proj.path(), config);
 
     // Backdate a file so the rule triggers.
     let old_file = proj.path().join("old.txt");
     std::fs::write(&old_file, "x").unwrap();
-    std::process::Command::new("touch")
-        .args(["-d", "48 hours ago", old_file.to_str().unwrap()])
-        .output()
-        .unwrap();
+    touch_old(&old_file);
 
     // Register the project.
     run(

@@ -1,23 +1,8 @@
 //! Integration tests for `.frostxignore` and hardcoded VCS directory exclusion.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 fn write_config(dir: &std::path::Path, id: &str) {
     let config = format!(
@@ -28,7 +13,7 @@ after = "90d"
 actions = ["git.check_clean"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 /// A project that contains only a `.git/` directory should not crash frostx;
@@ -44,7 +29,7 @@ fn check_succeeds_with_only_git_dir() {
     fs::write(git.join("FETCH_HEAD"), "abc123 branch main").unwrap();
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -76,7 +61,7 @@ fn check_succeeds_with_frostxignore_present() {
     fs::write(dir.path().join("main.rs"), "fn main() {}").unwrap();
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -105,7 +90,7 @@ fn check_succeeds_with_only_jj_dir() {
     fs::write(jj.join("repo"), "jj state data").unwrap();
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -131,7 +116,7 @@ fn doctor_succeeds_with_frostxignore() {
     fs::write(dir.path().join(".frostxignore"), "target/\n*.tmp\n").unwrap();
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),

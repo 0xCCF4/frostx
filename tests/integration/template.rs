@@ -1,22 +1,6 @@
+use super::common::run;
 use std::fs;
-use std::path::PathBuf;
 use tempfile::tempdir;
-
-fn frostx_bin() -> PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop(); // deps
-    p.pop(); // debug
-    p.push("frostx");
-    p
-}
-
-fn run(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 #[test]
 fn template_substitution_in_include_file() {

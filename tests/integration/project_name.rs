@@ -1,23 +1,8 @@
 //! Integration tests for the optional project `name` field.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 fn write_named_project_config(dir: &std::path::Path, name: &str) {
     let config = format!(
@@ -29,7 +14,7 @@ after = "90d"
 actions = ["git.check_clean"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 fn write_unnamed_project_config(dir: &std::path::Path) {
@@ -39,7 +24,7 @@ fn write_unnamed_project_config(dir: &std::path::Path) {
 after = "90d"
 actions = ["git.check_clean"]
 "#;
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 #[test]
@@ -49,7 +34,7 @@ fn check_json_includes_project_name_when_set() {
     write_named_project_config(tmp.path(), "My Cool Project");
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -80,7 +65,7 @@ fn check_human_output_shows_project_name_when_set() {
     write_named_project_config(tmp.path(), "My Cool Project");
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),
@@ -110,7 +95,7 @@ fn check_json_falls_back_to_dir_name_when_no_project_name() {
     write_unnamed_project_config(&project_dir);
     let state_dir = tempdir().unwrap();
 
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -139,7 +124,7 @@ fn name_field_not_written_to_toml_when_absent() {
     let tmp = tempdir().unwrap();
     let state_dir = tempdir().unwrap();
 
-    run_cmd(
+    run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),

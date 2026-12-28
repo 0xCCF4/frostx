@@ -1,23 +1,8 @@
 //! End-to-end tests for `frostx run` using hooks (no external tooling required).
 
+use super::common::{make_old_file, run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 /// Write a frostx.toml with a rule triggered immediately (after=1h, file older than 2h)
 /// and a single hook action.
@@ -34,7 +19,7 @@ after = "1h"
 actions = ["hook.test_action"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 fn write_check_hook_config(dir: &std::path::Path, hook_cmd: &str) {
@@ -50,18 +35,7 @@ after = "1h"
 actions = ["hook.my_check"]
 "#
     );
-    fs::write(dir.join("frostx.toml"), config).unwrap();
-}
-
-fn make_old_file(dir: &std::path::Path) {
-    // Write a file and backdate it using `touch`.
-    let path = dir.join("old_file.txt");
-    fs::write(&path, "old content").unwrap();
-    // Set mtime to 48 hours ago.
-    std::process::Command::new("touch")
-        .args(["-d", "48 hours ago", path.to_str().unwrap()])
-        .output()
-        .unwrap();
+    write_frostx_toml(dir, config);
 }
 
 #[test]
@@ -71,7 +45,7 @@ fn run_dry_run_does_not_execute_hook() {
     make_old_file(tmp.path());
     write_triggered_config(tmp.path(), &format!("touch {}", marker.display()));
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--dry-run",
             "--state-dir",
@@ -96,7 +70,7 @@ fn run_executes_hook_when_triggered() {
     make_old_file(tmp.path());
     write_triggered_config(tmp.path(), &format!("touch {}", marker.display()));
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",
@@ -137,10 +111,10 @@ actions = ["hook.fail_check", "hook.marker"]
 "#,
         marker.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -171,8 +145,8 @@ fn run_mutation_recorded_and_skipped_on_rerun() {
         ".",
     ];
 
-    run_cmd(&args, tmp.path());
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
+    run(&args, tmp.path());
 
     // Hook should have run only once - second run skips because it's completed.
     let content = fs::read_to_string(&counter).unwrap_or_default();
@@ -193,7 +167,7 @@ fn run_force_reruns_completed_mutation() {
     write_triggered_config(tmp.path(), &format!("echo x >> {}", counter.display()));
     let state_dir = tempdir().unwrap();
 
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -203,7 +177,7 @@ fn run_force_reruns_completed_mutation() {
         ],
         tmp.path(),
     );
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -229,7 +203,7 @@ fn run_json_ndjson_output() {
     make_old_file(tmp.path());
     write_check_hook_config(tmp.path(), "true");
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--yes",
@@ -277,10 +251,10 @@ actions = ["hook.rule2_action"]
 "#,
         rule2_marker.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -330,7 +304,7 @@ actions = ["hook.rule2_action"]
         gate = gate.display(),
         marker = rule2_marker.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
     let args = [
@@ -342,7 +316,7 @@ actions = ["hook.rule2_action"]
     ];
 
     // First run: gate absent, rule 1 fails, rule 2 blocked.
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
     assert!(
         !rule2_marker.exists(),
         "rule 2 must be blocked on first run"
@@ -350,7 +324,7 @@ actions = ["hook.rule2_action"]
 
     // Second run: gate present, rule 1 passes, rule 2 runs.
     fs::write(&gate, "").unwrap();
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
     assert!(
         rule2_marker.exists(),
         "rule 2 must run once rule 1 succeeds"
@@ -368,7 +342,7 @@ fn run_action_filter_runs_single_action() {
     let state_dir = tempdir().unwrap();
 
     // Use --action to run hook.test_action directly (bypasses time threshold).
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -411,7 +385,7 @@ actions = ["hook.bump"]
 "#,
         counter = counter.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
     let args = [
@@ -422,8 +396,8 @@ actions = ["hook.bump"]
         ".",
     ];
 
-    run_cmd(&args, tmp.path());
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
+    run(&args, tmp.path());
 
     let content = fs::read_to_string(&counter).unwrap_or_default();
     assert_eq!(
@@ -454,11 +428,11 @@ actions = ["hook.bump"]
 "#,
         counter = counter.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
 
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -468,7 +442,7 @@ actions = ["hook.bump"]
         ],
         tmp.path(),
     );
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -517,7 +491,7 @@ actions = ["hook.gate_check", "hook.bump"]
         gate = gate.display(),
         counter = counter.display()
     );
-    fs::write(tmp.path().join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(tmp.path(), &config);
 
     let state_dir = tempdir().unwrap();
     let args = [
@@ -529,12 +503,12 @@ actions = ["hook.gate_check", "hook.bump"]
     ];
 
     // First run: gate absent — rule fails, not sealed.
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
     // Second run: gate present — rule succeeds and is sealed.
     fs::write(&gate, "").unwrap();
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
     // Third run: rule is now sealed — must not run again.
-    run_cmd(&args, tmp.path());
+    run(&args, tmp.path());
 
     let content = fs::read_to_string(&counter).unwrap_or_default();
     assert_eq!(
@@ -560,12 +534,12 @@ after = "1h"
 once = true
 actions = ["hook.noop"]
 "#;
-    fs::write(tmp.path().join("frostx.toml"), config).unwrap();
+    write_frostx_toml(tmp.path(), config);
 
     let state_dir = tempdir().unwrap();
 
     // Run once to seal the rule.
-    run_cmd(
+    run(
         &[
             "--yes",
             "--state-dir",
@@ -577,7 +551,7 @@ actions = ["hook.noop"]
     );
 
     // Check output should report completed_once = true.
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",

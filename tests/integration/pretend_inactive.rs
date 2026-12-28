@@ -1,23 +1,8 @@
 //! Integration tests for `--pretend-inactive`.
 
+use super::common::{run, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 /// Write a `frostx.toml` with a single rule that requires 90 days of inactivity.
 fn write_config(dir: &std::path::Path) {
@@ -27,7 +12,7 @@ fn write_config(dir: &std::path::Path) {
 after = "90d"
 actions = ["git.check_clean"]
 "#;
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 #[test]
@@ -37,7 +22,7 @@ fn check_not_triggered_without_flag() {
     write_config(dir.path());
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--state-dir",
@@ -62,7 +47,7 @@ fn check_triggered_with_pretend_inactive() {
     write_config(dir.path());
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--json",
             "--pretend-inactive",
@@ -95,7 +80,7 @@ fn run_triggered_with_pretend_inactive() {
     write_config(dir.path());
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--pretend-inactive",
             "100d",
@@ -127,7 +112,7 @@ fn invalid_duration_exits_with_error() {
     write_config(dir.path());
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--pretend-inactive",
             "not-a-duration",

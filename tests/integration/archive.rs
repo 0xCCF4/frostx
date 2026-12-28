@@ -1,23 +1,8 @@
 //! End-to-end tests for `archive.compress` action behavior.
 
+use super::common::{make_old_file, run, touch_old, write_frostx_toml};
 use std::fs;
 use tempfile::tempdir;
-
-fn frostx_bin() -> std::path::PathBuf {
-    let mut p = std::env::current_exe().unwrap();
-    p.pop();
-    p.pop();
-    p.push("frostx");
-    p
-}
-
-fn run_cmd(args: &[&str], dir: &std::path::Path) -> std::process::Output {
-    std::process::Command::new(frostx_bin())
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("failed to run frostx")
-}
 
 /// Write a `frostx.toml` that triggers immediately and runs `archive.compress`.
 fn write_archive_config(dir: &std::path::Path) {
@@ -27,7 +12,7 @@ fn write_archive_config(dir: &std::path::Path) {
 after = "1h"
 actions = ["archive.compress"]
 "#;
-    fs::write(dir.join("frostx.toml"), config).unwrap();
+    write_frostx_toml(dir, config);
 }
 
 /// Find the single `.tar.gz` file produced by `archive.compress` in `parent`.
@@ -40,22 +25,6 @@ fn find_archive(parent: &std::path::Path) -> std::path::PathBuf {
         .path()
 }
 
-fn touch_old(path: &std::path::Path) {
-    std::process::Command::new("touch")
-        .args(["-d", "48 hours ago", path.to_str().unwrap()])
-        .output()
-        .unwrap();
-}
-
-fn make_old_file(dir: &std::path::Path) {
-    let path = dir.join("old_file.txt");
-    fs::write(&path, "old content").unwrap();
-    std::process::Command::new("touch")
-        .args(["-d", "48 hours ago", path.to_str().unwrap()])
-        .output()
-        .unwrap();
-}
-
 #[test]
 fn archive_replaces_project_dir() {
     // Layout: parent/project/ - archive lands in parent/, project/ is removed.
@@ -66,7 +35,7 @@ fn archive_replaces_project_dir() {
     write_archive_config(&project);
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",
@@ -110,7 +79,7 @@ fn archive_dry_run_keeps_project_dir() {
     write_archive_config(&project);
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--dry-run",
             "--yes",
@@ -148,7 +117,7 @@ fn archive_state_updated_to_archive_path() {
     write_archive_config(&project);
 
     let state_dir = tempdir().unwrap();
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",
@@ -193,7 +162,7 @@ fn check_on_archived_project_succeeds() {
     let state_dir = tempdir().unwrap();
 
     // Run once to archive the project.
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",
@@ -213,7 +182,7 @@ fn check_on_archived_project_succeeds() {
     let archive = find_archive(parent.path());
 
     // `frostx check` must succeed when given the archive path.
-    let out = run_cmd(
+    let out = run(
         &[
             "--state-dir",
             state_dir.path().to_str().unwrap(),
@@ -255,12 +224,12 @@ actions = ["hook.mark"]
 "#,
         marker = marker_path.display()
     );
-    fs::write(project.join("frostx.toml"), &config).unwrap();
+    write_frostx_toml(&project, &config);
 
     let state_dir = tempdir().unwrap();
 
     // Run 1: archive the project (rule 1 fires).
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",
@@ -283,7 +252,7 @@ actions = ["hook.mark"]
     touch_old(&archive);
 
     // Run 2: operate on the archive path; rule 2 must fire.
-    let out = run_cmd(
+    let out = run(
         &[
             "--yes",
             "--state-dir",

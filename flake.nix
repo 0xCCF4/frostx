@@ -35,7 +35,10 @@
             };
 
             # git: unit tests; pandoc: section-5 man pages; installShellFiles: completion install hook.
-            nativeBuildInputs = [ pkgs.git pkgs.pandoc pkgs.installShellFiles ];
+            # pkg-config + zstd: cargoSetupHook sets ZSTD_SYS_USE_PKG_CONFIG, so zstd-sys
+            # links the system zstd and its build script panics without them.
+            nativeBuildInputs = [ pkgs.git pkgs.pandoc pkgs.installShellFiles pkgs.pkg-config ];
+            buildInputs = [ pkgs.zstd ];
 
             # Ensure git tests can run in the sandbox without a global git config.
             preCheck = ''
